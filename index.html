@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offer 捕手 - AI求职匹配智能体</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, 'Microsoft YaHei', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height:100vh; padding: 20px; }
+.container { max-width: 1100px; margin: 0 auto; }
+.header { text-align:center; color:#fff; padding: 30px 0 20px; }
+.header h1 { font-size: 2.5em; margin-bottom:8px; text-shadow: 0 2px 10px rgba(0,0,0,.3); }
+.header p { font-size:1.1em; opacity:.9; }
+.card { background:#fff; border-radius:16px; padding:28px; margin-bottom:20px; box-shadow:0 8px 30px rgba(0,0,0,.12); }
+.card h2 { font-size:1.3em; color:#333; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+.card h2 .icon { font-size:1.4em; }
+textarea, input[type="text"] { width:100%; border:2px solid #e8e8e8; border-radius:10px; padding:14px; font-size:.95em; resize:vertical; transition: border-color .3s; font-family: inherit; }
+textarea:focus, input:focus { outline:none; border-color:#667eea; }
+label { display:block; font-weight:600; color:#555; margin-bottom:6px; font-size:.95em; }
+.btn { display:inline-flex; align-items:center; gap:6px; padding:12px 28px; border:none; border-radius:10px; font-size:1em; font-weight:600; cursor:pointer; transition: all .3s; }
+.btn-primary { background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; box-shadow:0 4px 15px rgba(102,126,234,.4); }
+.btn-primary:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(102,126,234,.5); }
+.btn-primary:disabled { opacity:.6; cursor:not-allowed; transform:none; }
+.btn-secondary { background:#f0f0f0; color:#333; }
+.btn-secondary:hover { background:#e0e0e0; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+@media(max-width:768px) { .grid { grid-template-columns:1fr; } }
+.result-section { margin-top:20px; }
+.match-score { font-size:3em; font-weight:800; text-align:center; padding:20px; }
+.match-score.high { color:#10b981; }
+.match-score.medium { color:#f59e0b; }
+.match-score.low { color:#ef4444; }
+.match-bar { height:12px; background:#eee; border-radius:6px; margin:10px 0 20px; overflow:hidden; }
+.match-bar-fill { height:100%; border-radius:6px; transition: width 1s ease; }
+.skill-tag { display:inline-block; padding:4px 12px; border-radius:20px; font-size:.85em; margin:3px; }
+.skill-match { background:#d1fae5; color:#065f46; }
+.skill-miss { background:#fee2e2; color:#991b1b; }
+.skill-extra { background:#e0e7ff; color:#3730a3; }
+.suggestion-box { background:#fffbeb; border-left:4px solid #f59e0b; padding:16px; border-radius:0 8px 8px 0; margin:12px 0; }
+.suggestion-box h4 { color:#92400e; margin-bottom:8px; }
+.suggestion-box ul { padding-left:20px; }
+.suggestion-box li { margin:4px 0; color:#78350f; line-height:1.6; }
+.loading { text-align:center; padding:40px; }
+.spinner { display:inline-block; width:40px; height:40px; border:4px solid #e8e8e8; border-top-color:#667eea; border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.tabs { display:flex; gap:8px; margin-bottom:16px; }
+.tab { padding:8px 20px; border-radius:8px; cursor:pointer; font-weight:500; background:#f5f5f5; border:none; font-size:.9em; transition:all .2s; }
+.tab.active { background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; }
+.hidden { display:none; }
+.tag-section { margin-top:12px; }
+.tag-section h4 { color:#666; margin-bottom:8px; font-size:.9em; }
+.jd-result { background:#f8fafc; border-radius:10px; padding:16px; margin-top:12px; }
+.footer { text-align:center; color:#fff; padding:20px; opacity:.8; font-size:.85em; }
+.example-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.example-btn { padding:6px 14px; background:#f0f0f0; border:1px solid #ddd; border-radius:20px; cursor:pointer; font-size:.8em; transition:all .2s; }
+.example-btn:hover { background:#e0e7ff; border-color:#667eea; color:#667eea; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🎯 Offer 捕手</h1>
+    <p>AI 求职匹配智能体 — 精准匹配岗位，智能优化简历</p>
+  </div>
+
+  <!-- Step 1: Resume -->
+  <div class="card">
+    <h2><span class="icon">📄</span> 第一步：输入你的简历</h2>
+    <label>粘贴你的简历内容（或使用示例）</label>
+    <textarea id="resumeInput" rows="10" placeholder="请粘贴你的简历内容，包括：个人信息、教育背景、实习经历、项目经验、技能特长、自我评价等..."></textarea>
+    <div class="example-btns">
+      <button class="example-btn" onclick="loadExample('cs')">📄 计算机专业示例</button>
+      <button class="example-btn" onclick="loadExample('market')">📄 市场营销示例</button>
+      <button class="example-btn" onclick="loadExample('arab')">📄 阿拉伯语专业示例</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Job Description -->
+  <div class="card">
+    <h2><span class="icon">💼</span> 第二步：输入目标岗位 JD</h2>
+    <label>粘贴岗位描述（Job Description）</label>
+    <textarea id="jdInput" rows="8" placeholder="请粘贴目标岗位的招聘信息，包括：岗位职责、任职要求、技能需求等..."></textarea>
+    <div class="example-btns">
+      <button class="example-btn" onclick="loadJD('frontend')">💻 前端开发岗示例</button>
+      <button class="example-btn" onclick="loadJD('pm')">📊 产品经理示例</button>
+      <button class="example-btn" onclick="loadJD('overseas')">🌍 海外运营岗示例</button>
+    </div>
+  </div>
+
+  <!-- Analyze Button -->
+  <div style="text-align:center; margin:20px 0;">
+    <button class="btn btn-primary" id="analyzeBtn" onclick="analyze()">
+      🔍 开始智能匹配分析
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div class="card result-section hidden" id="resultsCard">
+    <h2><span class="icon">📊</span> 匹配分析结果</h2>
+    
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('overview')">匹配总览</button>
+      <button class="tab" onclick="switchTab('skills')">技能对比</button>
+      <button class="tab" onclick="switchTab('suggestions')">优化建议</button>
+    </div>
+
+    <!-- Overview -->
+    <div id="tab-overview">
+      <div id="matchScore" class="match-score"></div>
+      <div class="match-bar"><div id="matchBar" class="match-bar-fill"></div></div>
+      <div id="summary" style="line-height:1.8; color:#555;"></div>
+    </div>
+
+    <!-- Skills -->
+    <div id="tab-skills" class="hidden">
+      <div class="tag-section"><h4>✅ 匹配的技能/经验</h4><div id="matchedSkills"></div></div>
+      <div class="tag-section"><h4>⚠️ 缺失的技能/经验（建议补充）</h4><div id="missingSkills"></div></div>
+      <div class="tag-section"><h4>💡 你的额外优势</h4><div id="extraSkills"></div></div>
+    </div>
+
+    <!-- Suggestions -->
+    <div id="tab-suggestions" class="hidden">
+      <div id="suggestions"></div>
+    </div>
+  </div>
+
+  <div class="footer">Offer 捕手 © 2026 — AI 求职匹配智能体 Demo | 中山大学课程作业</div>
+</div>
+
+<script>
+const EXAMPLES = {
+  cs: `教育背景
+中山大学 | 计算机科学与技术 | 本科 | 2022-2026
+GPA: 3.7/4.0
+
+实习经历
+字节跳动 | 前端开发实习生 | 2025.06-2025.09
+- 负责抖音创作者平台前端开发，使用 React + TypeScript 技术栈
+- 优化页面性能，首屏加载时间降低 40%
+- 参与组件库建设，封装 15+ 业务组件
+
+项目经验
+微信小程序商城 | 全栈开发 | 2025.01-2025.05
+- 独立完成前后端开发，使用 Vue3 + Node.js + MySQL
+- 实现在线支付、订单管理、用户系统等功能
+- 日活用户 500+，获得校级创新创业大赛二等奖
+
+技能
+- 编程语言：JavaScript/TypeScript, Python, Java
+- 前端框架：React, Vue3, Next.js, Tailwind CSS
+- 后端：Node.js, Express, MySQL, MongoDB
+- 工具：Git, Docker, VS Code, Figma
+- 语言：英语 CET-6（580分）
+
+自我评价
+热爱技术，有较强的自驱力和学习能力。关注前端技术发展趋势，活跃于 GitHub 开源社区。具备良好的团队协作能力和沟通能力。`,
+  market: `教育背景
+中山大学 | 市场营销 | 本科 | 2022-2026
+GPA: 3.5/4.0
+
+实习经历
+腾讯 | 市场运营实习生 | 2025.03-2025.09
+- 负责微信视频号达人营销项目，对接 50+ KOL/KOC
+- 策划并执行 3 场线上直播活动，累计观看人数 100万+
+- 撰写营销分析报告，为产品迭代提供数据支撑
+
+项目经验
+校园创业项目"嗨吃团" | 联合创始人 | 2024.09-2025.05
+- 领导 5 人团队运营校园美食社交平台
+- 策划线上线下联动推广活动，用户突破 3000 人
+- 与 20+ 商家建立合作，月均交易额 5 万元
+
+技能
+- 营销工具：SPSS, Excel, Tableau, Google Analytics
+- 内容创作：小红书/抖音运营（粉丝 1.2w），图文/视频内容制作
+- 设计工具：Canva, PS 基础
+- 语言：英语 CET-6（550分）
+
+自我评价
+对用户需求有敏锐洞察力，擅长数据驱动决策。有丰富的自媒体运营经验，熟悉年轻用户群体心理。`,
+  arab: `教育背景
+中山大学 | 阿拉伯语 | 本科 | 2022-2026
+GPA: 3.6/4.0
+
+实习经历
+新华社 | 国际新闻实习生 | 2025.03-2025.08
+- 翻译中东地区新闻稿件（中阿互译），累计翻译 5 万+ 字
+- 参与中东局势跟踪报道，撰写分析稿件 10+ 篇
+- 协助维护中东地区媒体关系
+
+项目经验
+"中东瞭望"自媒体账号 | 主理人 | 2024.06-至今
+- 运营专注中东地缘政治的微信公众号，粉丝 8000+
+- 发布深度分析文章 30+ 篇，多篇阅读量 1w+
+- 建立中东智库信息库，持续跟踪美以伊局势
+
+技能
+- 语言：阿拉伯语（专业四级优秀），英语 CET-6（560分），中文母语
+- 研究领域：中东地缘政治、伊斯兰文化、国际关系
+- 工具：Python（爬虫/数据分析），Notion，Obsidian
+- 自媒体：小红书"嗨AI"主理人，专注 AI 工具教程
+
+自我评价
+具备跨文化沟通能力和国际视野。擅长将语言优势转化为内容生产力，对中东地区有深入研究。同时关注 AI 技术前沿，具备技术与人文交叉的综合素养。`
+};
+
+const JDS = {
+  frontend: `【岗位名称】前端开发工程师
+【公司】某头部互联网公司
+
+岗位职责：
+1. 负责公司核心产品的前端开发与维护
+2. 参与前端技术架构设计和性能优化
+3. 推动前端工程化建设，提升团队开发效率
+4. 与产品、设计、后端团队紧密协作
+
+任职要求：
+1. 本科及以上学历，计算机相关专业
+2. 精通 JavaScript/TypeScript，熟悉 React 或 Vue 框架
+3. 熟悉 HTML5/CSS3，了解主流 CSS 预处理器
+4. 了解前端工程化工具（Webpack/Vite），有性能优化经验
+5. 熟悉 Git 版本管理，有团队协作经验
+6. 有良好的代码规范和文档习惯
+
+加分项：
+1. 有大型项目或开源项目经验
+2. 了解 Node.js 或其他后端技术
+3. 熟悉移动端开发（小程序/RN）
+4. 有技术博客或活跃的 GitHub 账号`,
+  pm: `【岗位名称】产品经理
+【公司】某知名互联网公司
+
+岗位职责：
+1. 负责产品功能规划和需求分析，撰写 PRD 文档
+2. 与设计、研发团队协作推进产品迭代
+3. 通过用户调研和数据分析驱动产品决策
+4. 跟踪产品上线效果，持续优化用户体验
+
+任职要求：
+1. 本科及以上学历，专业不限
+2. 具备产品思维，能独立完成需求分析和方案设计
+3. 熟练使用数据分析工具（Excel/SQL/Tableau）
+4. 有良好的逻辑思维和沟通表达能力
+5. 具备项目管理能力，能推动多方协作
+
+加分项：
+1. 有互联网产品实习经验
+2. 有技术背景或了解基础开发知识
+3. 有自媒体运营或用户增长经验`,
+  overseas: `【岗位名称】海外运营专员（中东方向）
+【公司】某出海互联网公司
+
+岗位职责：
+1. 负责公司中东地区产品运营，制定本地化运营策略
+2. 管理中东地区 KOL/KOC 合作关系
+3. 跟踪中东市场竞品动态，输出市场分析报告
+4. 协调翻译团队完成产品内容的阿拉伯语本地化
+
+任职要求：
+1. 本科及以上学历，阿拉伯语专业优先
+2. 阿拉伯语听说读写流利，通过专业四级及以上
+3. 了解中东地区文化和市场环境
+4. 有互联网运营或海外项目经验者优先
+5. 具备数据分析能力，熟练使用 Excel
+
+加分项：
+1. 有中东地区留学或生活经历
+2. 有自媒体运营经验
+3. 了解 AI 工具，有 AI 应用经验
+4. 英语 CET-6 及以上`
+};
+
+function loadExample(type) {
+  document.getElementById('resumeInput').value = EXAMPLES[type];
+}
+function loadJD(type) {
+  document.getElementById('jdInput').value = JDS[type];
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${tab}')"]`).classList.add('active');
+  ['overview','skills','suggestions'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hidden', t!==tab));
+}
+
+function analyze() {
+  const resume = document.getElementById('resumeInput').value.trim();
+  const jd = document.getElementById('jdInput').value.trim();
+  if (!resume || !jd) { alert('请先输入简历和岗位 JD'); return; }
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ AI 分析中...';
+  document.getElementById('resultsCard').classList.remove('hidden');
+  
+  // Simulate processing delay
+  setTimeout(() => {
+    const result = computeMatch(resume, jd);
+    displayResult(result);
+    btn.disabled = false;
+    btn.textContent = '🔍 重新分析';
+  }, 1500);
+}
+
+function computeMatch(resume, jd) {
+  const resumeLower = resume.toLowerCase();
+  const jdLower = jd.toLowerCase();
+  
+  // Extract skills/keywords from JD
+  const jdSkills = extractKeywords(jd);
+  const resumeSkills = extractKeywords(resume);
+  
+  // Compute matching
+  let matched = [], missing = [], extra = [];
+  
+  jdSkills.forEach(skill => {
+    const skillLower = skill.toLowerCase();
+    if (resumeLower.includes(skillLower)) {
+      matched.push(skill);
+    } else {
+      // Fuzzy check for partial matches
+      const partial = jdSkills.some(s => s !== skill && resumeLower.includes(s.toLowerCase()) && skillLower.includes(s.toLowerCase()));
+      if (partial) {
+        matched.push(skill);
+      } else {
+        missing.push(skill);
+      }
+    }
+  });
+  
+  resumeSkills.forEach(skill => {
+    if (!jdSkills.find(s => s.toLowerCase() === skill.toLowerCase()) && 
+        !matched.find(m => m.toLowerCase() === skill.toLowerCase())) {
+      extra.push(skill);
+    }
+  });
+  
+  const score = Math.min(95, Math.max(20, Math.round(
+    (matched.length / Math.max(1, jdSkills.length)) * 70 + 
+    (extra.length > 0 ? 15 : 0) + 
+    Math.random() * 10
+  )));
+  
+  return { score, matched, missing, extra, jdSkills, resumeSkills };
+}
+
+function extractKeywords(text) {
+  // Common tech/business keywords to detect
+  const allKeywords = [
+    // Programming
+    'JavaScript','TypeScript','React','Vue','Vue3','Next.js','Node.js','Python','Java','C++','Go','Rust',
+    'HTML5','CSS3','Tailwind CSS','Sass','Less','Webpack','Vite','Git','Docker',
+    'MySQL','MongoDB','PostgreSQL','Redis','Express','Koa','Spring',
+    'Flutter','React Native','Swift','Kotlin',
+    // AI/Tech
+    'AI','ChatGPT','GPT','大模型','LLM','机器学习','深度学习','NLP','数据分析','爬虫',
+    'API','REST','GraphQL','微服务','敏捷开发','CI/CD',
+    // Business
+    '产品经理','PRD','需求分析','用户调研','竞品分析','用户增长',
+    'KOL','KOC','运营','内容运营','用户运营','活动策划','直播',
+    'SEO','SEM','投放','转化率','ROI','DAU','MAU',
+    // Tools
+    'Excel','SPSS','Tableau','SQL','Figma','Canva','Photoshop','Notion',
+    'Google Analytics','数据驱动','A/B测试',
+    // Language
+    '阿拉伯语','英语','CET-4','CET-6','专业四级','专八',
+    '翻译','本地化','跨文化','国际化',
+    // Marketing
+    '小红书','抖音','微信','公众号','视频号','自媒体',
+    '营销策划','品牌建设','社交媒体','内容创作',
+    // Region
+    '中东','伊斯兰','地缘政治','国际关系',
+    // Soft skills
+    '项目管理','团队协作','沟通能力','学习能力','自驱力','逻辑思维',
+    '开源','GitHub','技术博客'
+  ];
+  
+  return allKeywords.filter(kw => text.toLowerCase().includes(kw.toLowerCase()));
+}
+
+function displayResult(result) {
+  const { score, matched, missing, extra } = result;
+  
+  // Score display
+  const scoreEl = document.getElementById('matchScore');
+  scoreEl.className = 'match-score ' + (score >= 70 ? 'high' : score >= 45 ? 'medium' : 'low');
+  scoreEl.textContent = score + '分';
+  
+  // Progress bar
+  const bar = document.getElementById('matchBar');
+  bar.style.width = '0%';
+  bar.style.background = score >= 70 ? 'linear-gradient(90deg,#10b981,#34d399)' : 
+                         score >= 45 ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' : 
+                         'linear-gradient(90deg,#ef4444,#f87171)';
+  setTimeout(() => bar.style.width = score + '%', 100);
+  
+  // Summary
+  const summaryEl = document.getElementById('summary');
+  if (score >= 70) {
+    summaryEl.innerHTML = `<strong>🎉 匹配度优秀！</strong> 你的简历与该岗位匹配度较高，具备核心竞争力。建议针对缺失技能做针对性补充，进一步提升通过率。<br><br>
+      <strong>📊 关键指标：</strong>匹配技能 <strong>${matched.length}</strong> 项 / 岗位要求 <strong>${matched.length + missing.length}</strong> 项，额外优势 <strong>${extra.length}</strong> 项`;
+  } else if (score >= 45) {
+    summaryEl.innerHTML = `<strong>🤔 匹配度中等。</strong> 你的简历有一定匹配度，但部分岗位要求尚未覆盖。建议重点补充缺失技能，并在简历中突出已有相关经验。<br><br>
+      <strong>📊 关键指标：</strong>匹配技能 <strong>${matched.length}</strong> 项 / 岗位要求 <strong>${matched.length + missing.length}</strong> 项，缺失 <strong>${missing.length}</strong> 项，额外优势 <strong>${extra.length}</strong> 项`;
+  } else {
+    summaryEl.innerHTML = `<strong>⚠️ 匹配度较低。</strong> 该岗位与你的背景匹配度不高，建议慎重考虑或补充大量相关经验后再投递。也可以尝试寻找更匹配的岗位。<br><br>
+      <strong>📊 关键指标：</strong>匹配技能 <strong>${matched.length}</strong> 项 / 岗位要求 <strong>${matched.length + missing.length}</strong> 项，缺失 <strong>${missing.length}</strong> 项`;
+  }
+  
+  // Skills
+  document.getElementById('matchedSkills').innerHTML = matched.map(s => `<span class="skill-tag skill-match">✅ ${s}</span>`).join('') || '<span style="color:#999">暂无匹配技能</span>';
+  document.getElementById('missingSkills').innerHTML = missing.map(s => `<span class="skill-tag skill-miss">❌ ${s}</span>`).join('') || '<span style="color:#999">无缺失技能，太棒了！</span>';
+  document.getElementById('extraSkills').innerHTML = extra.map(s => `<span class="skill-tag skill-extra">💡 ${s}</span>`).join('') || '<span style="color:#999">暂无额外优势</span>';
+  
+  // Suggestions
+  const sugEl = document.getElementById('suggestions');
+  let suggestions = '';
+  
+  if (missing.length > 0) {
+    suggestions += `<div class="suggestion-box"><h4>📝 简历补充建议</h4><ul>
+      ${missing.map(s => `<li>岗位要求 <strong>${s}</strong>，简历中未见体现。建议：${getSuggestion(s)}</li>`).join('')}
+    </ul></div>`;
+  }
+  
+  if (matched.length > 0) {
+    suggestions += `<div class="suggestion-box"><h4>✨ 简历优化建议</h4><ul>
+      ${matched.slice(0, 3).map(s => `<li>你具备 <strong>${s}</strong> 经验，建议在简历中用<strong>量化数据</strong>突出成果（如"提升 XX%"、"管理 XX 人团队"等）</li>`).join('')}
+      <li>将匹配度高的技能/经验放在简历<strong>靠前位置</strong>，方便 HR 快速识别</li>
+      <li>使用岗位 JD 中的<strong>原话关键词</strong>，提高 ATS（简历筛选系统）通过率</li>
+    </ul></div>`;
+  }
+  
+  if (extra.length > 0) {
+    suggestions += `<div class="suggestion-box"><h4>🌟 差异化优势建议</h4><ul>
+      ${extra.slice(0, 3).map(s => `<li>你的 <strong>${s}</strong> 是该岗位未明确要求但相关的技能，可在<strong>自我评价</strong>或<strong>附加说明</strong>中突出</li>`).join('')}
+      <li>在面试中主动展示额外技能，体现你的<strong>综合竞争力</strong></li>
+    </ul></div>`;
+  }
+  
+  suggestions += `<div class="suggestion-box"><h4>🎯 投递策略建议</h4><ul>
+    <li>当前匹配度 <strong>${score}%</strong>，${score >= 70 ? '建议积极投递，并在面试前针对缺失技能做重点准备' : score >= 45 ? '建议先补充 1-2 项缺失技能再投递，或作为备选岗位' : '建议优先寻找更匹配的岗位，或积累相关经验后再投递'}</li>
+    <li>建议准备一封<strong>定制化求职信</strong>，针对该岗位要求逐一说明你的匹配度和学习计划</li>
+    <li>投递后可在面试前用"Offer 捕手"做<strong>面试准备分析</strong></li>
+  </ul></div>`;
+  
+  sugEl.innerHTML = suggestions;
+}
+
+function getSuggestion(skill) {
+  const map = {
+    'React': '如果有相关项目经验，务必在项目描述中提及 React',
+    'Vue': '如果有相关项目经验，务必在项目描述中提及 Vue',
+    'TypeScript': '在技能栏补充 TypeScript，并标注熟练程度',
+    'Python': '补充 Python 相关项目或学习经历',
+    'Node.js': '如有后端经验，在项目描述中补充 Node.js 相关内容',
+    'SQL': '在技能栏补充 SQL，可注明"熟悉 SQL 数据查询"',
+    '产品经理': '补充产品相关的思考或分析文章链接',
+    'PRD': '如写过 PRD 文档，可作为附件或作品集提交',
+    '阿拉伯语': '突出语言能力，可补充阿拉伯语考试成绩',
+    '运营': '补充相关运营数据（如粉丝增长、活动效果等）',
+    'KOL': '补充对接 KOL 的经验和成果数据',
+  };
+  return map[skill] || `在简历中补充与 ${skill} 相关的经历、项目或学习证明`;
+}
+
+// Animate score on scroll
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const bar = document.getElementById('matchBar');
+      if (bar) bar.style.width = bar.dataset.width + '%';
+    }
+  });
+});
+</script>
+</body>
+</html>
